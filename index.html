@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Motosiklet Parça Satış</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+.sepet-badge { animation: bounce 0.3s ease; }
+@keyframes bounce { 0%,100%{transform:scale(1)} 50%{transform:scale(1.2)} }
+.stok-uyari { animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.7} }
+</style>
+</head>
+
+<body class="bg-gradient-to-br from-indigo-500 to-purple-600 min-h-screen p-4">
+
+<div class="max-w-6xl mx-auto bg-white rounded-lg p-4 shadow">
+
+<h1 class="text-2xl font-bold mb-4">🏍️ Motosiklet Stok & Satış</h1>
+
+<!-- ÜRÜN FORM -->
+<form id="urun-form" class="grid md:grid-cols-2 gap-3 mb-4">
+<input id="urun-adi" placeholder="Ürün Adı" required class="border p-2 rounded">
+<select id="kategori" class="border p-2 rounded">
+<option>Motor Yağı</option><option>Fren</option><option>Lastik</option><option>Diğer</option>
+</select>
+<input id="stok-miktari" type="number" placeholder="Stok" class="border p-2 rounded">
+<input id="min-stok" type="number" value="5" placeholder="Min Stok" class="border p-2 rounded">
+<input id="fiyat" type="number" step="0.01" placeholder="Fiyat ₺" class="border p-2 rounded">
+<input id="barkod" placeholder="Barkod" class="border p-2 rounded">
+
+<button type="submit" class="bg-purple-600 text-white p-2 rounded col-span-full">➕ Ürün Ekle</button>
+
+<button type="button" onclick="barkodOku()" class="bg-blue-600 text-white p-2 rounded col-span-full">
+📷 Barkod Oku
+</button>
+
+<video id="kamera" class="hidden w-full mt-2 rounded"></video>
+</form>
+
+<input id="arama" placeholder="Ara / Barkod" class="border p-2 rounded w-full mb-3">
+
+<div id="urun-listesi" class="space-y-2"></div>
+
+</div>
+
+<script>
+let tumUrunler = JSON.parse(localStorage.getItem("urunler")||"[]");
+let sepet=[];
+
+function kaydet(){
+localStorage.setItem("urunler",JSON.stringify(tumUrunler));
+}
+
+function urunleriCiz(liste=tumUrunler){
+const alan=document.getElementById("urun-listesi");
+if(!liste.length){ alan.innerHTML="Ürün yok"; return;}
+alan.innerHTML=liste.map(u=>`
+<div class="border p-3 rounded ${u.stok<=u.min?'stok-uyari bg-red-50':''}">
+<b>${u.ad}</b> | ${u.fiyat} ₺ | 📦 ${u.stok}
+<br><small>${u.barkod||''}</small>
+</div>`).join("");
+}
+
+document.getElementById("urun-form").onsubmit=e=>{
+e.preventDefault();
+tumUrunler.push({
+id:Date.now(),
+ad:urun-adi.value,
+kategori:kategori.value,
+stok:+stok-miktari.value,
+min:+min-stok.value,
+fiyat:+fiyat.value,
+barkod:barkod.value
+});
+kaydet(); urunleriCiz(); e.target.reset();
+};
+
+arama.oninput=()=>{
+const v=arama.value.toLowerCase();
+urunleriCiz(tumUrunler.filter(u=>
+u.ad.toLowerCase().includes(v)||
+(u.barkod||"").includes(v)
+));
+};
+
+// BARKOD OKUMA
+async function barkodOku(){
+if(!("BarcodeDetector" in window)){alert("Destek yok");return;}
+const video=document.getElementById("kamera");
+video.classList.remove("hidden");
+
+const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+video.srcObject=stream; await video.play();
+
+const detector=new BarcodeDetector({formats:["ean_13","ean_8","code_128","qr_code"]});
+
+const tara=async()=>{
+const kodlar=await detector.detect(video);
+if(kodlar.length){
+const kod=kodlar[0].rawValue;
+stream.getTracks().forEach(t=>t.stop());
+video.classList.add("hidden");
+
+const urun=tumUrunler.find(u=>u.barkod===kod);
+if(urun){
+arama.value=kod; arama.oninput();
+alert("Ürün bulundu");
+}else{
+barkod.value=kod;
+alert("Ürün yok, ekleyebilirsin");
+}
+return;
+}
+requestAnimationFrame(tara);
+};
+tara();
+}
+
+urunleriCiz();
+</script>
+
+</body>
+</html>
